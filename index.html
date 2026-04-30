@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analistic AI Agent</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --black: #000000;
+      --white: #ffffff;
+      --gray-900: #0a0a0a;
+      --gray-800: #111111;
+      --gray-700: #1a1a1a;
+      --gray-600: #2a2a2a;
+      --gray-400: #888888;
+      --gray-200: #cccccc;
+      --accent: #ffffff;
+      --border: rgba(255,255,255,0.08);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background-color: var(--black);
+      color: var(--white);
+      font-family: 'DM Sans', sans-serif;
+      overflow-x: hidden;
+      cursor: none;
+    }
+
+    /* Custom cursor */
+    .cursor {
+      width: 12px; height: 12px;
+      background: white;
+      border-radius: 50%;
+      position: fixed; top: 0; left: 0;
+      pointer-events: none; z-index: 9999;
+      transform: translate(-50%, -50%);
+      transition: transform 0.1s, width 0.2s, height 0.2s, background 0.2s;
+      mix-blend-mode: difference;
+    }
+    .cursor-ring {
+      width: 40px; height: 40px;
+      border: 1px solid rgba(255,255,255,0.5);
+      border-radius: 50%;
+      position: fixed; top: 0; left: 0;
+      pointer-events: none; z-index: 9998;
+      transform: translate(-50%, -50%);
+      transition: transform 0.15s ease-out, width 0.3s, height 0.3s;
+    }
+
+    /* Noise overlay */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      background-size: 200px;
+      pointer-events: none; z-index: 1; opacity: 0.6;
+    }
+
+    /* Scanlines */
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+      pointer-events: none; z-index: 2;
+    }
+
+    /* ── HEADER ── */
+    header {
+      position: fixed; top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 24px 48px;
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      background: rgba(0,0,0,0.7);
+    }
+
+    .logo {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 22px;
+      letter-spacing: 4px;
+      color: white;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .logo-dot {
+      width: 8px; height: 8px;
+      background: white;
+      border-radius: 50%;
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+    @keyframes pulse-dot {
+      0%,100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.5); opacity: 0.5; }
+    }
+
+    nav { display: flex; gap: 36px; align-items: center; }
+    nav a {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--gray-400);
+      text-decoration: none;
+      transition: color 0.3s;
+    }
+    nav a:hover { color: white; }
+
+    .nav-cta {
+      background: white; color: black !important;
+      padding: 10px 22px;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px; letter-spacing: 2px;
+      text-transform: uppercase; text-decoration: none;
+      transition: background 0.3s, color 0.3s;
+    }
+    .nav-cta:hover { background: var(--gray-200) !important; }
+
+    /* ── HERO ── */
+    .hero {
+      min-height: 100vh;
+      display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+      padding: 140px 48px 80px;
+      position: relative; overflow: hidden;
+    }
+
+    /* Grid background */
+    .hero-grid {
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 60px 60px;
+      mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black, transparent);
+    }
+
+    /* Moving orbs */
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(100px);
+      opacity: 0.12;
+      animation: float-orb 8s ease-in-out infinite;
+    }
+    .orb-1 { width: 500px; height: 500px; background: white; top: -100px; right: -100px; animation-delay: 0s; }
+    .orb-2 { width: 300px; height: 300px; background: white; bottom: 100px; left: 200px; animation-delay: -4s; }
+    @keyframes float-orb {
+      0%,100% { transform: translate(0,0) scale(1); }
+      50% { transform: translate(30px,-30px) scale(1.05); }
+    }
+
+    .hero-tag {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px; letter-spacing: 4px;
+      text-transform: uppercase;
+      color: var(--gray-400);
+      border: 1px solid var(--border);
+      padding: 8px 16px;
+      display: inline-block;
+      margin-bottom: 40px;
+      animation: fadeInUp 0.8s ease 0.2s both;
+    }
+    .hero-tag span { color: white; }
+
+    /* Typewriter headline */
+    .hero-headline {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(64px, 10vw, 140px);
+      line-height: 0.92;
+      letter-spacing: -2px;
+      margin-bottom: 32px;
+      position: relative;
+      animation: fadeInUp 0.8s ease 0.4s both;
+    }
+
+    .hero-headline .line { display: block; overflow: hidden; }
+    .hero-headline .line span {
+      display: inline-block;
+      animation: slideUp 0.8s cubic-bezier(0.16,1,0.3,1) both;
+    }
+    .hero-headline .line:nth-child(1) span { animation-delay: 0.5s; }
+    .hero-headline .line:nth-child(2) span { animation-delay: 0.65s; }
+    .hero-headline .line:nth-child(3) span { animation-delay: 0.8s; }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* Animated gradient text */
+    .hero-headline .accent {
+      -webkit-text-stroke: 2px white;
+      color: transparent;
+      animation: glitch-text 4s infinite;
+    }
+    @keyframes glitch-text {
+      0%,90%,100% { text-shadow: none; }
+      92% { text-shadow: -3px 0 rgba(255,255,255,0.5), 3px 0 rgba(255,255,255,0.3); }
+      94% { text-shadow: 3px 0 rgba(255,255,255,0.5), -3px 0 rgba(255,255,255,0.3); }
+      96% { text-shadow: none; }
+    }
+
+    /* Typewriter text below headline */
+    .typewriter-wrap {
+      font-family: 'Space Mono', monospace;
+      font-size: 14px; color: var(--gray-400);
+      margin-bottom: 52px;
+      animation: fadeInUp 0.8s ease 1s both;
+      height: 22px;
+    }
+    #typewriter { color: white; }
+    .cursor-blink {
+      display: inline-block;
+      width: 8px; height: 14px;
+      background: white;
+      vertical-align: middle;
+      margin-left: 2px;
+      animation: blink 1s step-end infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .hero-buttons {
+      display: flex; gap: 16px; flex-wrap: wrap;
+      animation: fadeInUp 0.8s ease 1.2s both;
+    }
+    .btn-primary {
+      background: white; color: black;
+      padding: 16px 36px;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px; letter-spacing: 2px;
+      text-transform: uppercase; text-decoration: none; border: none; cursor: none;
+      transition: transform 0.2s, box-shadow 0.2s;
+      display: inline-block;
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 40px rgba(255,255,255,0.2); }
+
+    .btn-secondary {
+      background: transparent; color: white;
+      padding: 16px 36px;
+      border: 1px solid var(--border);
+      font-family: 'Space Mono', monospace;
+      font-size: 12px; letter-spacing: 2px;
+      text-transform: uppercase; text-decoration: none; cursor: none;
+      transition: border-color 0.3s, background 0.3s;
+      display: inline-block;
+    }
+    .btn-secondary:hover { border-color: white; background: rgba(255,255,255,0.05); }
+
+    .hero-stats {
+      position: absolute; right: 48px; bottom: 80px;
+      display: flex; gap: 48px;
+      animation: fadeInUp 0.8s ease 1.4s both;
+    }
+    .stat-item { text-align: right; }
+    .stat-num {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 40px; letter-spacing: 2px; line-height: 1;
+    }
+    .stat-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 9px; letter-spacing: 3px;
+      text-transform: uppercase; color: var(--gray-400);
+      margin-top: 4px;
+    }
+
+    /* Scroll indicator */
+    .scroll-indicator {
+      position: absolute; bottom: 40px; left: 48px;
+      display: flex; align-items: center; gap: 12px;
+      font-family: 'Space Mono', monospace;
+      font-size: 10px; letter-spacing: 3px;
+      color: var(--gray-400); text-transform: uppercase;
+      animation: fadeInUp 0.8s ease 1.6s both;
+    }
+    .scroll-line {
+      width: 40px; height: 1px; background: var(--gray-600);
+      position: relative; overflow: hidden;
+    }
+    .scroll-line::after {
+      content: '';
+      position: absolute; top: 0; left: -100%;
+      width: 100%; height: 100%; background: white;
+      animation: scroll-anim 2s ease-in-out infinite;
+    }
+    @keyframes scroll-anim {
+      0% { left: -100%; }
+      50% { left: 0; }
+      100% { left: 100%; }
+    }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── TICKER ── */
+    .ticker-wrap {
+      background: var(--gray-800);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 0; overflow: hidden;
+      position: relative; z-index: 10;
+    }
+    .ticker {
+      display: flex; gap: 0;
+      animation: ticker-scroll 30s linear infinite;
+      width: max-content;
+    }
+    .ticker-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 0 40px;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px; letter-spacing: 1px; white-space: nowrap;
+      border-right: 1px solid var(--border);
+    }
+    .ticker-name { color: var(--gray-400); }
+    .ticker-price { color: white; font-weight: 700; }
+    .ticker-change.up { color: #aaaaaa; }
+    .ticker-change.down { color: #666666; }
+    @keyframes ticker-scroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    /* ── FEATURES ── */
+    section { padding: 120px 48px; position: relative; }
+
+    .section-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px; letter-spacing: 4px;
+      text-transform: uppercase; color: var(--gray-400);
+      margin-bottom: 20px;
+      display: flex; align-items: center; gap: 16px;
+    }
+    .section-label::before {
+      content: '';
+      width: 30px; height: 1px; background: var(--gray-600);
+    }
+
+    .section-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(40px, 5vw, 72px);
+      letter-spacing: 1px; line-height: 1;
+      margin-bottom: 80px;
+      max-width: 600px;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+    }
+
+    .feature-card {
+      background: var(--gray-900);
+      padding: 48px 40px;
+      transition: background 0.3s;
+      position: relative; overflow: hidden;
+    }
+    .feature-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0;
+      width: 0; height: 2px; background: white;
+      transition: width 0.4s ease;
+    }
+    .feature-card:hover { background: var(--gray-800); }
+    .feature-card:hover::before { width: 100%; }
+
+    .feature-num {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 64px; color: var(--gray-700);
+      line-height: 1; margin-bottom: 24px;
+    }
+    .feature-icon {
+      font-size: 28px; margin-bottom: 20px;
+    }
+    .feature-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 28px; letter-spacing: 1px;
+      margin-bottom: 16px;
+    }
+    .feature-desc {
+      color: var(--gray-400);
+      font-size: 14px; line-height: 1.7;
+    }
+
+    /* ── LIVE DASHBOARD ── */
+    .dashboard-section {
+      background: var(--gray-900);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    .dashboard-card {
+      background: var(--gray-800);
+      border: 1px solid var(--border);
+      padding: 32px;
+      position: relative; overflow: hidden;
+    }
+
+    .dash-header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      margin-bottom: 24px;
+    }
+    .dash-title {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px; letter-spacing: 2px;
+      text-transform: uppercase; color: var(--gray-400);
+    }
+    .dash-live {
+      display: flex; align-items: center; gap: 6px;
+      font-family: 'Space Mono', monospace;
+      font-size: 9px; letter-spacing: 2px;
+      color: white; text-transform: uppercase;
+    }
+    .live-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: white;
+      animation: pulse-dot 1.5s ease-in-out infinite;
+    }
+
+    /* Fake chart bars */
+    .chart-bars {
+      display: flex; align-items: flex-end; gap: 4px; height: 80px;
+      margin-bottom: 20px;
+    }
+    .bar {
+      flex: 1; background: var(--gray-600);
+      border-radius: 2px 2px 0 0;
+      transition: background 0.3s;
+      animation: bar-grow 0.8s ease both;
+    }
+    .bar:hover { background: white; }
+    @keyframes bar-grow {
+      from { transform: scaleY(0); transform-origin: bottom; }
+      to { transform: scaleY(1); }
+    }
+
+    /* Sentiment meter */
+    .sentiment-meter {
+      height: 6px; background: var(--gray-700);
+      border-radius: 3px; overflow: hidden; margin-bottom: 12px;
+    }
+    .sentiment-fill {
+      height: 100%; background: white;
+      border-radius: 3px;
+      transition: width 1s ease;
+      animation: fill-anim 2s ease 0.5s both;
+    }
+    @keyframes fill-anim {
+      from { width: 0 !important; }
+    }
+
+    .crypto-list { display: flex; flex-direction: column; gap: 16px; }
+    .crypto-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .crypto-item:last-child { border-bottom: none; }
+    .crypto-name {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 18px; letter-spacing: 1px;
+    }
+    .crypto-ticker {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px; color: var(--gray-400); letter-spacing: 2px;
+    }
+    .crypto-price {
+      font-family: 'Space Mono', monospace;
+      font-size: 14px; font-weight: 700;
+    }
+    .crypto-change {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      padding: 4px 10px;
+      border: 1px solid;
+    }
+    .crypto-change.pos { border-color: rgba(255,255,255,0.4); color: white; }
+    .crypto-change.neg { border-color: rgba(255,255,255,0.15); color: var(--gray-400); }
+
+    /* Social analytics card */
+    .social-stats { display: flex; flex-direction: column; gap: 20px; }
+    .social-item {
+      display: flex; align-items: center; gap: 16px;
+    }
+    .social-platform {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px; letter-spacing: 2px;
+      color: var(--gray-400); text-transform: uppercase;
+      width: 80px;
+    }
+    .social-bar-wrap { flex: 1; height: 4px; background: var(--gray-700); border-radius: 2px; }
+    .social-bar {
+      height: 100%; background: white; border-radius: 2px;
+      animation: fill-anim 1.5s ease both;
+    }
+    .social-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px; font-weight: 700;
+      width: 60px; text-align: right;
+    }
+
+    /* ── MARQUEE SECTION ── */
+    .marquee-section {
+      padding: 60px 0; overflow: hidden;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .marquee-track {
+      display: flex; gap: 0;
+      animation: marquee 20s linear infinite;
+      width: max-content;
+    }
+    .marquee-track.reverse {
+      animation-direction: reverse;
+      margin-top: 24px;
+    }
+    .marquee-word {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 72px; letter-spacing: 4px;
+      padding: 0 40px;
+      color: transparent;
+      -webkit-text-stroke: 1px rgba(255,255,255,0.2);
+      transition: color 0.3s, -webkit-text-stroke 0.3s;
+      white-space: nowrap;
+    }
+    .marquee-word:hover {
+      color: white;
+      -webkit-text-stroke: 1px transparent;
+    }
+    @keyframes marquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    /* ── PRICING ── */
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+    }
+
+    .pricing-card {
+      background: var(--gray-900);
+      padding: 48px 40px;
+      position: relative;
+    }
+    .pricing-card.featured {
+      background: white;
+      color: black;
+    }
+    .pricing-card.featured .plan-desc,
+    .pricing-card.featured .plan-feature { color: #555; }
+    .pricing-card.featured .plan-price-num { color: black; }
+    .pricing-card.featured .plan-btn { background: black; color: white; }
+    .pricing-card.featured .plan-btn:hover { background: #222; }
+    .pricing-card.featured .feature-check { color: black; }
+
+    .plan-tag {
+      font-family: 'Space Mono', monospace;
+      font-size: 9px; letter-spacing: 3px;
+      text-transform: uppercase; color: var(--gray-400);
+      margin-bottom: 20px;
+    }
+    .pricing-card.featured .plan-tag { color: #888; }
+
+    .plan-name {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 36px; letter-spacing: 2px;
+      margin-bottom: 8px;
+    }
+    .plan-desc {
+      color: var(--gray-400); font-size: 13px; line-height: 1.6;
+      margin-bottom: 32px;
+    }
+    .plan-price {
+      display: flex; align-items: flex-start; gap: 4px;
+      margin-bottom: 40px;
+    }
+    .plan-price-sym {
+      font-family: 'Space Mono', monospace;
+      font-size: 16px; margin-top: 6px;
+    }
+    .plan-price-num {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 64px; line-height: 1; color: white;
+    }
+    .plan-price-per {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px; color: var(--gray-400);
+      margin-top: auto; margin-bottom: 8px;
+    }
+    .plan-features { display: flex; flex-direction: column; gap: 14px; margin-bottom: 40px; }
+    .plan-feature {
+      display: flex; align-items: center; gap: 12px;
+      font-size: 13px; color: var(--gray-200);
+    }
+    .feature-check {
+      font-size: 12px; color: white;
+      flex-shrink: 0;
+    }
+    .plan-btn {
+      display: block; width: 100%;
+      padding: 16px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: white;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px; letter-spacing: 2px;
+      text-transform: uppercase; text-decoration: none;
+      text-align: center; cursor: none;
+      transition: background 0.3s, border-color 0.3s;
+    }
+    .plan-btn:hover { background: rgba(255,255,255,0.1); border-color: white; }
+
+    /* ── FOOTER ── */
+    footer {
+      padding: 80px 48px 48px;
+      border-top: 1px solid var(--border);
+      position: relative;
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr;
+      gap: 48px;
+      margin-bottom: 80px;
+    }
+
+    .footer-brand .logo { font-size: 28px; margin-bottom: 20px; display: flex; }
+    .footer-desc {
+      color: var(--gray-400); font-size: 13px; line-height: 1.7;
+      max-width: 300px; margin-bottom: 28px;
+    }
+
+    .footer-col-title {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px; letter-spacing: 3px;
+      text-transform: uppercase; color: var(--gray-400);
+      margin-bottom: 20px;
+    }
+    .footer-links { display: flex; flex-direction: column; gap: 12px; }
+    .footer-links a {
+      color: var(--gray-200); font-size: 13px; text-decoration: none;
+      transition: color 0.3s;
+    }
+    .footer-links a:hover { color: white; }
+
+    .footer-bottom {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-top: 32px; border-top: 1px solid var(--border);
+    }
+    .footer-copy {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px; letter-spacing: 2px;
+      color: var(--gray-400); text-transform: uppercase;
+    }
+
+    /* ── SOLANA LOGO (bottom right) ── */
+    .solana-badge {
+      position: fixed;
+      bottom: 28px; right: 28px;
+      z-index: 200;
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(0,0,0,0.85);
+      border: 1px solid rgba(255,255,255,0.12);
+      backdrop-filter: blur(12px);
+      padding: 10px 18px;
+      border-radius: 2px;
+      transition: border-color 0.3s;
+    }
+    .solana-badge:hover { border-color: rgba(255,255,255,0.4); }
+    .solana-badge-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 9px; letter-spacing: 2px;
+      text-transform: uppercase; color: var(--gray-400);
+      line-height: 1;
+    }
+    .solana-badge-label span {
+      display: block;
+      font-size: 10px; font-weight: 700; letter-spacing: 3px; color: white;
+    }
+
+    /* Solana SVG logo */
+    .solana-logo-svg { width: 28px; height: 22px; }
+
+    /* ── SCROLL REVEAL ── */
+    .reveal {
+      opacity: 0; transform: translateY(30px);
+      transition: opacity 0.7s ease, transform 0.7s ease;
+    }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 900px) {
+      header { padding: 20px 24px; }
+      nav { display: none; }
+      .hero { padding: 120px 24px 80px; }
+      .hero-stats { position: static; flex-direction: row; flex-wrap: wrap; margin-top: 48px; }
+      .stat-item { text-align: left; }
+      section { padding: 80px 24px; }
+      .features-grid, .pricing-grid { grid-template-columns: 1fr; }
+      .dashboard-grid { grid-template-columns: 1fr; }
+      .footer-grid { grid-template-columns: 1fr 1fr; }
+      footer { padding: 60px 24px 40px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="cursor" id="cursor"></div>
+  <div class="cursor-ring" id="cursorRing"></div>
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-dot"></div>
+      ANALISTIC
+    </div>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#dashboard">Analytics</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#footer">Docs</a>
+      <a href="#" class="nav-cta">Launch App</a>
+    </nav>
+  </header>
+
+  <!-- HERO -->
+  <section class="hero" id="hero">
+    <div class="hero-grid"></div>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+
+    <div class="hero-tag">
+      <span>◆</span> &nbsp; AI-Powered &nbsp;·&nbsp; Real-Time Intelligence &nbsp;·&nbsp; Web3 Native
+    </div>
+
+    <h1 class="hero-headline">
+      <div class="line"><span>DECODE</span></div>
+      <div class="line"><span>THE <span class="accent">SIGNAL</span></span></div>
+      <div class="line"><span>IGNORE</span></div>
+      <div class="line"><span>THE <span class="accent">NOISE</span></span></div>
+    </h1>
+
+    <div class="typewriter-wrap">
+      Analyzing → <span id="typewriter"></span><span class="cursor-blink"></span>
+    </div>
+
+    <div class="hero-buttons">
+      <a href="#" class="btn-primary">Start Analyzing</a>
+      <a href="#dashboard" class="btn-secondary">Live Dashboard →</a>
+    </div>
+
+    <div class="hero-stats">
+      <div class="stat-item">
+        <div class="stat-num">2.4M</div>
+        <div class="stat-label">Posts Tracked</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">847</div>
+        <div class="stat-label">Tokens Live</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">98%</div>
+        <div class="stat-label">Accuracy Score</div>
+      </div>
+    </div>
+
+    <div class="scroll-indicator">
+      <div class="scroll-line"></div>
+      Scroll to explore
+    </div>
+  </section>
+
+  <!-- TICKER -->
+  <div class="ticker-wrap">
+    <div class="ticker" id="ticker"></div>
+  </div>
+
+  <!-- FEATURES -->
+  <section id="features">
+    <div class="section-label">Core Capabilities</div>
+    <h2 class="section-title reveal">INTELLIGENCE BUILT FOR THE EDGE</h2>
+
+    <div class="features-grid">
+      <div class="feature-card reveal">
+        <div class="feature-num">01</div>
+        <div class="feature-icon">◈</div>
+        <div class="feature-title">Sentiment Engine</div>
+        <div class="feature-desc">Deep NLP models scan millions of social posts per minute, extracting bullish/bearish signals, narrative shifts, and community emotion with institutional precision.</div>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-num">02</div>
+        <div class="feature-icon">⬡</div>
+        <div class="feature-title">On-Chain Intelligence</div>
+        <div class="feature-desc">Correlate social momentum with wallet movements, whale activity, DEX flows, and smart money patterns across all major chains including Solana.</div>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-num">03</div>
+        <div class="feature-icon">▣</div>
+        <div class="feature-title">Narrative Tracking</div>
+        <div class="feature-desc">Identify emerging narratives before they trend. Track key opinion leaders, detect coordinated campaigns, and map information flow across the crypto ecosystem.</div>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-num">04</div>
+        <div class="feature-icon">◎</div>
+        <div class="feature-title">Alpha Alerts</div>
+        <div class="feature-desc">Real-time push notifications when anomalous social activity precedes price movements. Set custom thresholds per token, platform, or influencer cluster.</div>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-num">05</div>
+        <div class="feature-icon">⬥</div>
+        <div class="feature-title">Multi-Platform Coverage</div>
+        <div class="feature-desc">Unified monitoring across X (Twitter), Telegram, Discord, Reddit, Farcaster, and Lens Protocol — one dashboard for the entire signal landscape.</div>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-num">06</div>
+        <div class="feature-icon">◇</div>
+        <div class="feature-title">AI Report Generation</div>
+        <div class="feature-desc">Generate comprehensive intelligence reports on any token, project, or narrative. Export structured data to integrate with your existing trading workflow.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MARQUEE -->
+  <div class="marquee-section">
+    <div class="marquee-track">
+      <span class="marquee-word">SENTIMENT</span>
+      <span class="marquee-word">ANALYTICS</span>
+      <span class="marquee-word">ON-CHAIN</span>
+      <span class="marquee-word">ALPHA</span>
+      <span class="marquee-word">SOLANA</span>
+      <span class="marquee-word">INTELLIGENCE</span>
+      <span class="marquee-word">SENTIMENT</span>
+      <span class="marquee-word">ANALYTICS</span>
+      <span class="marquee-word">ON-CHAIN</span>
+      <span class="marquee-word">ALPHA</span>
+      <span class="marquee-word">SOLANA</span>
+      <span class="marquee-word">INTELLIGENCE</span>
+    </div>
+    <div class="marquee-track reverse">
+      <span class="marquee-word">DEFI</span>
+      <span class="marquee-word">NARRATIVE</span>
+      <span class="marquee-word">TRACKING</span>
+      <span class="marquee-word">WHALE</span>
+      <span class="marquee-word">SIGNALS</span>
+      <span class="marquee-word">REALTIME</span>
+      <span class="marquee-word">DEFI</span>
+      <span class="marquee-word">NARRATIVE</span>
+      <span class="marquee-word">TRACKING</span>
+      <span class="marquee-word">WHALE</span>
+      <span class="marquee-word">SIGNALS</span>
+      <span class="marquee-word">REALTIME</span>
+    </div>
+  </div>
+
+  <!-- LIVE DASHBOARD -->
+  <section class="dashboard-section" id="dashboard">
+    <div class="section-label">Live Intelligence</div>
+    <h2 class="section-title reveal">MARKET PULSE, RIGHT NOW</h2>
+
+    <div class="dashboard-grid">
+      <!-- Crypto Price Card -->
+      <div class="dashboard-card reveal">
+        <div class="dash-header">
+          <div class="dash-title">Top Performers · 24H</div>
+          <div class="dash-live"><div class="live-dot"></div> Live</div>
+        </div>
+        <div class="crypto-list">
+          <div class="crypto-item">
+            <div>
+              <div class="crypto-name">Solana</div>
+              <div class="crypto-ticker">SOL · Solana</div>
+            </div>
+            <div class="crypto-price">$184.27</div>
+            <div class="crypto-change pos">+8.4%</div>
+          </div>
+          <div class="crypto-item">
+            <div>
+              <div class="crypto-name">Bitcoin</div>
+              <div class="crypto-ticker">BTC · Bitcoin</div>
+            </div>
+            <div class="crypto-price">$94,180</div>
+            <div class="crypto-change pos">+3.1%</div>
+          </div>
+          <div class="crypto-item">
+            <div>
+              <div class="crypto-name">Ethereum</div>
+              <div class="crypto-ticker">ETH · Ethereum</div>
+            </div>
+            <div class="crypto-price">$3,421</div>
+            <div class="crypto-change neg">−1.2%</div>
+          </div>
+          <div class="crypto-item">
+            <div>
+              <div class="crypto-name">Bonk</div>
+              <div class="crypto-ticker">BONK · Solana</div>
+            </div>
+            <div class="crypto-price">$0.000031</div>
+            <div class="crypto-change pos">+22.7%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sentiment Card -->
+      <div class="dashboard-card reveal">
+        <div class="dash-header">
+          <div class="dash-title">Social Sentiment · Solana Ecosystem</div>
+          <div class="dash-live"><div class="live-dot"></div> Live</div>
+        </div>
+
+        <div class="chart-bars" id="chart-bars"></div>
+
+        <div class="social-stats">
+          <div class="social-item">
+            <div class="social-platform">X (Twitter)</div>
+            <div class="social-bar-wrap">
+              <div class="social-bar" style="width:82%"></div>
+            </div>
+            <div class="social-val">82%</div>
+          </div>
+          <div class="social-item">
+            <div class="social-platform">Telegram</div>
+            <div class="social-bar-wrap">
+              <div class="social-bar" style="width:74%"></div>
+            </div>
+            <div class="social-val">74%</div>
+          </div>
+          <div class="social-item">
+            <div class="social-platform">Discord</div>
+            <div class="social-bar-wrap">
+              <div class="social-bar" style="width:68%"></div>
+            </div>
+            <div class="social-val">68%</div>
+          </div>
+          <div class="social-item">
+            <div class="social-platform">Reddit</div>
+            <div class="social-bar-wrap">
+              <div class="social-bar" style="width:55%"></div>
+            </div>
+            <div class="social-val">55%</div>
+          </div>
+          <div class="social-item">
+            <div class="social-platform">Farcaster</div>
+            <div class="social-bar-wrap">
+              <div class="social-bar" style="width:91%"></div>
+            </div>
+            <div class="social-val">91%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Volume Card -->
+      <div class="dashboard-card reveal">
+        <div class="dash-header">
+          <div class="dash-title">Narrative Trending Now</div>
+          <div class="dash-live"><div class="live-dot"></div> Live</div>
+        </div>
+        <div class="crypto-list">
+          <div class="crypto-item">
+            <div>
+              <div class="crypto-name" style="font-size:16px">#SolanaSeason</div>
+              <div class="crypto-ticker">847K mentions · 6h</div>
+            </div>
+            <div class="crypto-change pos">↑ 340%</div>
+          </div>
+          <div class="crypto-item">
+            <div>
+              <div class="crypto-name" style="font-size:16px">#BTCBreakout</div>
+              <div class="crypto-ticker">612K mentions · 12h</div>
+            </div>
+            <div class="crypto-change pos">↑ 180%</div>
+          </div>
+          <div class="crypto-item">
+            <div>
+              <div class="crypto-name" style="font-size:16px">#DeFiSummer2</div>
+              <div class="crypto-ticker">289K mentions · 24h</div>
+            </div>
+            <div class="crypto-change pos">↑ 95%</div>
+          </div>
+          <div class="crypto-item">
+            <div>
+              <div class="crypto-name" style="font-size:16px">#AITokens</div>
+              <div class="crypto-ticker">198K mentions · 8h</div>
+            </div>
+            <div class="crypto-change neg">↓ 12%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Whale activity -->
+      <div class="dashboard-card reveal">
+        <div class="dash-header">
+          <div class="dash-title">Whale Activity · SOL Network</div>
+          <div class="dash-live"><div class="live-dot"></div> Live</div>
+        </div>
+        <div style="margin-bottom: 24px;">
+          <div style="font-family:'Space Mono',monospace; font-size:10px; color:var(--gray-400); letter-spacing:2px; margin-bottom:8px;">OVERALL SENTIMENT</div>
+          <div class="sentiment-meter">
+            <div class="sentiment-fill" style="width: 78%"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-family:'Space Mono',monospace; font-size:9px; color:var(--gray-400);">
+            <span>BEARISH</span><span style="color:white; font-weight:700">78% Bullish</span><span>BULLISH</span>
+          </div>
+        </div>
+        <div class="crypto-list">
+          <div class="crypto-item">
+            <div>
+              <div class="crypto-name" style="font-size:14px; letter-spacing:0">0x9f4a...3b21</div>
+              <div class="crypto-ticker">2 min ago</div>
+            </div>
+            <div style="text-align:right">
+              <div class="crypto-price" style="font-size:12px">+48,200 SOL</div>
+              <div class="crypto-change pos" style="font-size:9px">Accumulate</div>
+            </div>
+          </div>
+          <div class="crypto-item">
+            <div>
+              <div class="crypto-name" style="font-size:14px; letter-spacing:0">0xba72...9c04</div>
+              <div class="crypto-ticker">11 min ago</div>
+            </div>
+            <div style="text-align:right">
+              <div class="crypto-price" style="font-size:12px">−12,800 SOL</div>
+              <div class="crypto-change neg" style="font-size:9px">Distribution</div>
+            </div>
+          </div>
+          <div class="crypto-item">
+            <div>
+              <div class="crypto-name" style="font-size:14px; letter-spacing:0">0x2d1e...7f88</div>
+              <div class="crypto-ticker">28 min ago</div>
+            </div>
+            <div style="text-align:right">
+              <div class="crypto-price" style="font-size:12px">+91,500 SOL</div>
+              <div class="crypto-change pos" style="font-size:9px">Accumulate</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MARQUEE 2 -->
+  <div class="marquee-section">
+    <div class="marquee-track reverse">
+      <span class="marquee-word">ACCURATE</span>
+      <span class="marquee-word">FAST</span>
+      <span class="marquee-word">RELIABLE</span>
+      <span class="marquee-word">POWERFUL</span>
+      <span class="marquee-word">PRECISE</span>
+      <span class="marquee-word">AUTOMATED</span>
+      <span class="marquee-word">ACCURATE</span>
+      <span class="marquee-word">FAST</span>
+      <span class="marquee-word">RELIABLE</span>
+      <span class="marquee-word">POWERFUL</span>
+      <span class="marquee-word">PRECISE</span>
+      <span class="marquee-word">AUTOMATED</span>
+    </div>
+  </div>
+
+  <!-- PRICING -->
+  <section id="pricing">
+    <div class="section-label">Plans</div>
+    <h2 class="section-title reveal">CHOOSE YOUR EDGE</h2>
+
+    <div class="pricing-grid">
+      <div class="pricing-card reveal">
+        <div class="plan-tag">Starter</div>
+        <div class="plan-name">Scout</div>
+        <div class="plan-desc">For individual traders and researchers entering the signal game.</div>
+        <div class="plan-price">
+          <div class="plan-price-sym">$</div>
+          <div class="plan-price-num">29</div>
+          <div class="plan-price-per">/mo</div>
+        </div>
+        <div class="plan-features">
+          <div class="plan-feature"><span class="feature-check">◆</span> 5 token watchlists</div>
+          <div class="plan-feature"><span class="feature-check">◆</span> X & Reddit monitoring</div>
+          <div class="plan-feature"><span class="feature-check">◆</span> Daily sentiment reports</div>
+          <div class="plan-feature"><span class="feature-check">◆</span> Basic price alerts</div>
+          <div class="plan-feature"><span class="feature-check">◆</span> 7-day data history</div>
+        </div>
+        <a href="#" class="plan-btn">Get Started</a>
+      </div>
+
+      <div class="pricing-card featured reveal">
+        <div class="plan-tag">Most Popular</div>
+        <div class="plan-name">Analyst</div>
+        <div class="plan-desc">For serious traders who require real-time alpha and deep narrative intelligence.</div>
+        <div class="plan-price">
+          <div class="plan-price-sym">$</div>
+          <div class="plan-price-num" style="color:black">99</div>
+          <div class="plan-price-per">/mo</div>
+        </div>
+        <div class="plan-features">
+          <div class="plan-feature"><span class="feature-check">◆</span> Unlimited watchlists</div>
+          <div class="plan-feature"><span class="feature-check">◆</span> All 6 platforms</div>
+          <div class="plan-feature"><span class="feature-check">◆</span> Real-time alerts</div>
+          <div class="plan-feature"><span class="feature-check">◆</span> On-chain correlation</div>
+          <div class="plan-feature"><span class="feature-check">◆</span> 90-day history</div>
+          <div class="plan-feature"><span class="feature-check">◆</span> AI report generation</div>
+          <div class="plan-feature"><span class="feature-check">◆</span> Whale tracking</div>
+        </div>
+        <a href="#" class="plan-btn">Start Free Trial</a>
+      </div>
+
+      <div class="pricing-card reveal">
+        <div class="plan-tag">Enterprise</div>
+        <div class="plan-name">Oracle</div>
+        <div class="plan-desc">For funds, protocols, and institutions that demand institutional-grade intelligence.</div>
+        <div class="plan-price">
+          <div class="plan-price-sym">$</div>
+          <div class="plan-price-num">499</div>
+          <div class="plan-price-per">/mo</div>
+        </div>
+        <div class="plan-features">
+          <div class="plan-feature"><span class="feature-check">◆</span> Everything in Analyst</div>
+          <div class="plan-feature"><span class="feature-check">◆</span> Full API access</div>
+          <div class="plan-feature"><span class="feature-check">◆</span> Custom data pipelines</div>
+          <div class="plan-feature"><span class="feature-check">◆</span> Dedicated analyst</div>
+          <div class="plan-feature"><span class="feature-check">◆</span> Unlimited history</div>
+          <div class="plan-feature"><span class="feature-check">◆</span> White-label option</div>
+        </div>
+        <a href="#" class="plan-btn">Contact Sales</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer id="footer">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <div class="logo">
+          <div class="logo-dot"></div>
+          ANALISTIC AI AGENT
+        </div>
+        <p class="footer-desc">Decoding the social signal layer of crypto markets. Built for traders who understand that information asymmetry is the ultimate edge.</p>
+        <div style="font-family:'Space Mono',monospace; font-size:10px; letter-spacing:2px; color:var(--gray-400);">
+          POWERED BY SOLANA ◆ WEB3 NATIVE
+        </div>
+      </div>
+      <div>
+        <div class="footer-col-title">Product</div>
+        <div class="footer-links">
+          <a href="#">Features</a>
+          <a href="#">Live Dashboard</a>
+          <a href="#">API Docs</a>
+          <a href="#">Changelog</a>
+          <a href="#">Status</a>
+        </div>
+      </div>
+      <div>
+        <div class="footer-col-title">Resources</div>
+        <div class="footer-links">
+          <a href="#">Documentation</a>
+          <a href="#">Blog</a>
+          <a href="#">Case Studies</a>
+          <a href="#">Community</a>
+          <a href="#">Discord</a>
+        </div>
+      </div>
+      <div>
+        <div class="footer-col-title">Company</div>
+        <div class="footer-links">
+          <a href="#">About</a>
+          <a href="#">Careers</a>
+          <a href="#">Press</a>
+          <a href="#">Privacy</a>
+          <a href="#">Terms</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <div class="footer-copy">© 2025 Analistic AI Agent · All Rights Reserved</div>
+      <div class="footer-copy">Built on Solana · Powered by AI</div>
+    </div>
+  </footer>
+
+  <!-- SOLANA BADGE (fixed bottom-right) -->
+  <div class="solana-badge">
+    <svg class="solana-logo-svg" viewBox="0 0 397 311" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M64.6 237.9c2.4-2.4 5.7-3.8 9.2-3.8h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1l62.7-62.7zm0-164.7c2.4-2.4 5.7-3.8 9.2-3.8h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.7c-2.4 2.4-5.7 3.8-9.2 3.8H6.5c-5.8 0-8.7-7-4.6-11.1L64.6 73.2zm317.4-69.5c-2.4 2.4-5.7 3.8-9.2 3.8H55.4c-5.8 0-8.7-7-4.6-11.1L113.5 3.7C115.9 1.3 119.2 0 122.7 0h317.4c5.8 0 8.7 7 4.6 11.1l-62.7 62.6z" fill="white"/>
+    </svg>
+    <div class="solana-badge-label">
+      Running on
+      <span>SOLANA</span>
+    </div>
+  </div>
+
+  <script>
+    // ── Cursor ──
+    const cursor = document.getElementById('cursor');
+    const ring = document.getElementById('cursorRing');
+    let mx = 0, my = 0;
+    document.addEventListener('mousemove', e => {
+      mx = e.clientX; my = e.clientY;
+      cursor.style.left = mx + 'px';
+      cursor.style.top = my + 'px';
+    });
+    setInterval(() => {
+      ring.style.left = mx + 'px';
+      ring.style.top = my + 'px';
+    }, 50);
+
+    // ── Typewriter ──
+    const phrases = [
+      'social signals across X, Telegram, Discord...',
+      'on-chain whale movements on Solana...',
+      'emerging narratives before they trend...',
+      'sentiment for 847 tracked tokens...',
+      'real-time alpha for your portfolio...',
+    ];
+    let pi = 0, ci = 0, del = false;
+    const tw = document.getElementById('typewriter');
+    function typeLoop() {
+      const phrase = phrases[pi];
+      if (!del) {
+        tw.textContent = phrase.slice(0, ++ci);
+        if (ci === phrase.length) { del = true; setTimeout(typeLoop, 2000); return; }
+      } else {
+        tw.textContent = phrase.slice(0, --ci);
+        if (ci === 0) { del = false; pi = (pi + 1) % phrases.length; setTimeout(typeLoop, 300); return; }
+      }
+      setTimeout(typeLoop, del ? 40 : 60);
+    }
+    setTimeout(typeLoop, 1500);
+
+    // ── Ticker ──
+    const tickerData = [
+      { name:'BTC', price:'$94,180', change:'+3.1%', up:true },
+      { name:'SOL', price:'$184.27', change:'+8.4%', up:true },
+      { name:'ETH', price:'$3,421', change:'−1.2%', up:false },
+      { name:'BNB', price:'$601', change:'+0.8%', up:true },
+      { name:'BONK', price:'$0.000031', change:'+22.7%', up:true },
+      { name:'JUP', price:'$1.84', change:'+5.3%', up:true },
+      { name:'WIF', price:'$3.12', change:'−3.1%', up:false },
+      { name:'PYTH', price:'$0.57', change:'+12.9%', up:true },
+      { name:'RAY', price:'$4.83', change:'+6.7%', up:true },
+      { name:'ORCA', price:'$6.21', change:'−0.4%', up:false },
+    ];
+    const ticker = document.getElementById('ticker');
+    const double = [...tickerData, ...tickerData];
+    ticker.innerHTML = double.map(t => `
+      <div class="ticker-item">
+        <span class="ticker-name">${t.name}</span>
+        <span class="ticker-price">${t.price}</span>
+        <span class="ticker-change ${t.up ? 'up':'down'}">${t.change}</span>
+      </div>`).join('');
+
+    // ── Chart bars ──
+    const barsEl = document.getElementById('chart-bars');
+    const heights = [40,55,35,70,60,45,80,65,50,75,55,85,45,70,60,90,55,40,75,65];
+    barsEl.innerHTML = heights.map((h, i) =>
+      `<div class="bar" style="height:${h}%; animation-delay:${i*0.04}s"></div>`
+    ).join('');
+
+    // Animate bars periodically
+    setInterval(() => {
+      const bars = barsEl.querySelectorAll('.bar');
+      bars.forEach(b => {
+        b.style.height = (30 + Math.random() * 65) + '%';
+      });
+    }, 2000);
+
+    // ── Scroll Reveal ──
+    const reveals = document.querySelectorAll('.reveal');
+    const obs = new IntersectionObserver(entries => {
+      entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); } });
+    }, { threshold: 0.1 });
+    reveals.forEach(r => obs.observe(r));
+
+    // ── Animate counter stats ──
+    function animateNum(el, target, suffix='') {
+      let cur = 0;
+      const step = target / 60;
+      const t = setInterval(() => {
+        cur += step;
+        if (cur >= target) { cur = target; clearInterval(t); }
+        el.textContent = Math.floor(cur).toLocaleString() + suffix;
+      }, 16);
+    }
+
+    // Live price flicker
+    setInterval(() => {
+      document.querySelectorAll('.crypto-price').forEach(el => {
+        if (Math.random() < 0.3) {
+          el.style.opacity = '0.4';
+          setTimeout(() => { el.style.opacity = '1'; }, 150);
+        }
+      });
+    }, 3000);
+  </script>
+</body>
+</html>
